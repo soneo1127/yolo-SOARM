@@ -1,58 +1,57 @@
-# SO101 YOLO Grab & Present
+# yolo-SOARM
 
-模倣学習を使わず、YOLOv8で物体を検出し、ハードコーディングされたモーションで掴んで前方に差し出すスクリプト。
+SO-101ロボットアーム + YOLOv8 + OpenCV で物体認識 → ハードコーディングでリアクションするデモ。
+
+模倣学習を使わず、scservo SDK でサーボを直接制御。
+
+## 動作確認済み
+
+- **hand_gripper_test.py** — メインスクリプト。YOLOv8 + OpenCV円検出で物体ごとに異なるリアクション
+  - person: お辞儀 → 手振り
+  - spoon: びっくり仰け反り → 震え
+  - cup: すくい上げ → 差し出し
+  - cell phone: のぞき込み
+  - bottle: 乾杯ポーズ
+  - 丸(円): スタンプ押し (OpenCV HoughCircles)
+- **circle_test.py** — 円検出のみのテスト (ロボットなし)
+- **servo_test.py** — サーボ接続確認 & 動作テスト (scservo SDK直接)
+
+## 必要なもの
+
+- SO-101 ロボットアーム (Feetech STS3215)
+- USB カメラ (Logitech C270等)
+- Python 3.13+
 
 ## セットアップ
 
 ```bash
-pip install opencv-python ultralytics numpy scservo-sdk
+pip install opencv-python ultralytics scservo-sdk
 ```
 
 ## 使い方
 
-### 1. カメラだけテスト (ロボット不要)
+### サーボ接続確認
 ```bash
-python yolo_grab_and_present.py --dry-run
+python servo_test.py --port /dev/tty.usbmodem5A460846751
 ```
 
-### 2. キャリブレーション (ポーズ値の取得)
+### 円検出テスト (ロボットなし)
 ```bash
-python yolo_grab_and_present.py --calibrate
-```
-トルクOFFになるので手でアームを動かし、Enterで位置値を読み取れます。
-取得した値でスクリプト内の `POSES` 辞書を更新してください。
-
-### 3. 本番実行
-```bash
-python yolo_grab_and_present.py --port /dev/ttyACM0 --camera 0
+python circle_test.py
 ```
 
-### 4. 特定の物体だけ掴む
+### 本番実行
 ```bash
-python yolo_grab_and_present.py --target bottle
+python hand_gripper_test.py --port /dev/tty.usbmodem5A460846751 --camera 1
 ```
 
-## オプション一覧
+### ドライラン (カメラ+YOLOだけ、ロボットなし)
+```bash
+python hand_gripper_test.py --dry-run --camera 1
+```
 
-| オプション | 説明 | デフォルト |
-|---|---|---|
-| `--port` | シリアルポート | `/dev/ttyACM0` |
-| `--camera` | カメラ番号 | `0` |
-| `--target` | 検出クラス名 (bottle, cup等) | 全物体 |
-| `--dry-run` | ロボットなしテスト | off |
-| `--calibrate` | キャリブレーション | off |
-| `--speed` | サーボ速度 (0-1023) | `150` |
+## 注意
 
-## 動作フロー
-
-1. カメラ画像をYOLOv8で物体検出
-2. 5フレーム連続で検出 → 安定確認
-3. 画面を3分割 (左/中央/右) してゾーン判定
-4. ゾーンに対応するハードコーディングされたモーションで掴みに行く
-5. 持ち上げて前に差し出す (3秒保持)
-6. リリースしてホームポジションへ戻る
-
-## ポーズのカスタマイズ
-
-`POSES` 辞書を編集してください。`--calibrate` モードで実際のサーボ位置値を取得できます。
-STS3215サーボは 0〜4095 の範囲で、2048 が中央 (180°) です。
+- 現在 ID 1 (shoulder_pan) と ID 6 (gripper) が未接続のため、ID 2-5 のみで動作
+- サーボ電圧が 5.2V (USB給電) のためトルク不足気味。7.4V電源アダプタ推奨
+- ポーズ値はスクリプト内の `POSE_HOME`, `POSE_STAMP` 等を直接編集して調整
